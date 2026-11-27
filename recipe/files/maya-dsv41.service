@@ -1,0 +1,26 @@
+[Unit]
+Description=Project Maya - DeepSeek V4.1 Flash 1017 Uncensored IQ1_M on the V100, OpenAI/Anthropic API on 8210
+After=network-online.target
+Wants=network-online.target
+# One 32 GB card cannot host this model beside another worker. The RAG embedder
+# and reranker are stopped too: their ~9 GB of VRAM is worth far more as expert
+# cache (measured: 21 tok/s -> 4.6 tok/s with them resident).
+Conflicts=rag-embedding-gguf.service
+Conflicts=rag-reranker-gpu.service
+Conflicts=strata-dsv41.service
+Conflicts=llama-flash-next.service
+Conflicts=llama-qwen-vision.service
+Conflicts=llama-swift-27b.service
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/maya
+Environment=CUDA_VISIBLE_DEVICES=0
+ExecStart=/opt/maya/run-maya-ds4.sh
+Restart=on-failure
+RestartSec=20
+TimeoutStartSec=infinity
+TimeoutStopSec=120
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,55 @@
+# Paste under `llm-pi-ai` -> `config` -> `providers` in your DSH profile patch
+# ($DSH_HOME/profiles/web/cordis.patch.yml), then restart DSH and refresh.
+#
+# baseURL is the GATEWAY (8260), never the engine (8210): the gateway clears the
+# GPU, starts the model and holds the request until it is ready, so a cold pick
+# never returns a transport error.
+#
+# thinking: four levels only - Maya maps medium -> high, so a fifth slot lies.
+# maxTokens >= 4096 on any entry where the level should matter: thinking is
+# budgeted at about half of maxTokens and is cut first.
+
+      maya-dsv41-local:
+        displayName: "GPU · Maya V4.1"
+        apiKeyEnv: DSH_OLLAMA_LOCAL_TOKEN
+        api: openai-completions
+        baseURL: http://127.0.0.1:8260/v1
+        timeoutMs: 3600000
+        streamIdleTimeoutMs: 3600000
+        compat:
+          supportsDeveloperRole: false
+          supportsReasoningEffort: true
+          maxTokensField: max_tokens
+        models:
+          - id: deepseek-v4.1-flash
+            name: "DeepSeek V4.1 Flash 1017 Uncensored IQ1_M — Maya V100 · NVMe (64K)"
+            contextWindow: 65536
+            maxTokens: 16384
+            reasoningEfforts: &eff
+              low: low
+              high: high
+              xhigh: max
+              'off': none
+            compat: &cmp
+              thinkingFormat: qwen-chat-template
+              chatTemplateKwargs:
+                enable_thinking:
+                  $var: thinking.enabled
+                reasoning_effort:
+                  $var: thinking.effort
+          - id: deepseek-v4.1-flash-32k
+            name: "DeepSeek V4.1 Flash 1017 Uncensored IQ1_M — Maya V100 · NVMe (32K)"
+            contextWindow: 32768
+            maxTokens: 16384
+            reasoningEfforts: *eff
+            compat: *cmp
+          - id: deepseek-v4.1-flash-16k
+            name: "DeepSeek V4.1 Flash 1017 Uncensored IQ1_M — Maya V100 · NVMe (16K)"
+            contextWindow: 16384
+            maxTokens: 8192
+            reasoningEfforts: *eff
+            compat: *cmp
+
+# Auto-compaction twins. Generate them with the same ids plus
+# "-ctx-<window>-compact-<25|35|50|65>" and a name suffix " (compact NN%)";
+# they are aliases of the same model with a different threshold.

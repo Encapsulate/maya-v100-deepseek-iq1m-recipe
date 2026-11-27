@@ -1,0 +1,62 @@
+# Tuning
+
+Every number here was measured on a single V100 32 GB, 121 GB RAM, 56 threads. Change one thing at a
+time and re-measure with `files/verify.sh`.
+
+## Expert placement — the single biggest lever
+
+Maya reads experts that are not in VRAM either from RAM (fast) or from the model file (slow). The
+default is *in place in the file*; `--mmap-experts off` copies them into RAM.
+
+| Placement | Fresh 2 432-token prompt | Notes |
+|---|---|---|
+| in place (`on`, default) | 18.6 s / 130.9 tok/s | 40 s to load, needs less free RAM |
+| copied (`off`) | 13.8 s / 176.6 tok/s | ~100 GB copied, 2–5 min to load |
+| `auto` | refused here | wants CPU-lane GB + 9 GB reserve free |
+
+Use `off` when the box is quiet and you keep the model up. Use `on` if you restart often and would
+rather wait 40 s than 5 min — it costs ~26 % prefill.
+
+## VRAM is worth more than RAM
+
+Nine gigabytes of neighbours (the RAG embedder and reranker) took decode from 21 to 4.6 tok/s. The unit
+in `files/` therefore `Conflicts=` them and the gateway evicts them. Anything else holding the card —
+another engine, a diffusion server — has the same effect.
+
+## Context
+
+64 K is Maya's own recommendation when the files do not fit in VRAM + RAM, and it is what this recipe
+uses. 32 K frees a few hundred MB of cache; 96 K costs it. Beyond 128 K the indexer's cost grows with
+the square of the prompt and prefill slows sharply.
+
+## Drafting (DSpark)
+
+Maya measures this itself and only keeps it when it pays. On the unpruned 2-bit build it lost (8.1 vs
+8.0 tok/s). Once the model fits, it wins: **+20 % combined, tool calls 13.0 → 21.0 tok/s**. Re-run the
+calibration after any quant or placement change:
+
+```sh
+systemctl --user stop maya-dsv41
+cd /opt/maya && ./maya.sh --config maya-ds4.json --speed-calibration --no-start
+systemctl --user start maya-dsv41
+```
+
+It needs the GPU to itself — below ~1.5 GB in use it will refuse, which is the intended guard.
+
+## SSD cache
+
+`--ssd-cache auto` builds a RAM store of whole experts. Here it measured **worse** (12.7 vs 13.7 tok/s)
+and added six minutes to every load, because it competes with the RAM tier for the same memory. Only
+worth testing if you have far more RAM than the model.
+
+## Threads
+
+The CPU lane wants physical cores, not siblings. Maya picks a sensible count (14–28 here). Pinning the
+process with `numactl` helps on dual-socket boxes; it is not required.
+
+## What not to bother with
+
+- Raising `--parallel` above 1: each conversation takes VRAM from the expert cache, and at 4–20 tok/s
+  you rarely saturate one stream.
+- `--reserve-mib` juggling: the default already leaves the desktop alone.
+- Bigger quants: IQ2_XXS is 26 GB larger and does not fit; see `README.md`.

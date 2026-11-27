@@ -1,0 +1,13 @@
+[Unit]
+Description=On-demand front for Project Maya (clears the GPU, starts maya-dsv41, waits for its load)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /opt/maya/files/maya-ondemand-gateway.py --listen 8260 --unit maya-dsv41 --backend 8210 --conflicts rag-embedding-gguf.service,rag-reranker-gpu.service,strata-dsv41.service,llama-flash-next.service
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

@@ -1,3 +1,7 @@
+> **Fork note:** this branch (`v100-iq1m`) adds what is needed to run DeepSeek-V4.1-Flash-1017
+> Uncensored on a single 32 GB V100 — the `gsq-iq1_m` quant id and pinned shard hashes — plus a
+> full recipe in [`recipe/`](recipe/README.md): install, tuning, harness settings, benchmarks.
+
 <p align="center">English | <a href="README.ja.md">日本語</a> | <a href="README.zh-CN.md">简体中文</a> | <a href="README.pt-BR.md">Português</a></p>
 
 <p align="center"><img src="assets/maya-logo.png" width="128" alt="Maya logo"></p>
