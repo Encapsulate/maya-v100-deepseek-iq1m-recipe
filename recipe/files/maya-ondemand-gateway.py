@@ -185,6 +185,9 @@ class Handler(BaseHTTPRequestHandler):
         if self.path.startswith("/gw-status"):
             self._send_json(200, {"healthy": healthy(1), "note": STATE["note"]})
             return
+        # probes (the portal's bench and assistant pages) wake the model too
+        if self.path.startswith(("/health", "/v1/models")):
+            ensure()
         self._proxy("GET", None)
 
     def do_POST(self):
