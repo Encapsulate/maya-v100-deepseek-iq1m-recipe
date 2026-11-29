@@ -1,5 +1,46 @@
 # DeepSeek V4.1 Flash 1017 Uncensored (IQ1_M) on one 32 GB V100
 
+## Specifications
+
+| | |
+|---|---|
+| Model | DeepSeek-V4.1-Flash-1017 Uncensored · IQ1_M GSQ-RCO ([weights](https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-GGUF)) |
+| Parameters | 763 B total / 551.9 B in the transformer, 384 routed experts per layer, 6 active |
+| Quantisation | 1.75 bpw, IQ1_M experts, dense tensors higher; 112.4 GiB on disk |
+| Engram tables | 110.6 GB IQ4_NL, shared by every rung, memory-mapped and read one row per token |
+| Engine | Project Maya `maya-ds4`, built for `sm_70` (this fork, branch `v100-iq1m`) |
+| GPU | 1× Tesla V100-SXM2 32 GB, 31.9 GB given to the model |
+| Host | 2× Xeon E5-2680 v4 (56 threads), 121 GB DDR4-2400 ECC, NVMe |
+| Placement | ~15,700 experts on the CPU lane, ~13,400 of them pinned in RAM, ~2,500 in VRAM |
+| Context | 65,536 tokens |
+| API | OpenAI `/v1/chat/completions`, `/v1/responses`; Anthropic `/v1/messages`; SSE streaming |
+| Serving | `maya-dsv41.service` behind `maya-gw.service` (port 8260), on-demand with GPU eviction |
+
+## Benchmarks
+
+Measured 2026-11-28 on the hardware above, `release_v6` / lm-eval as shipped by the bench suite,
+`effort low`, single pass, no repeats. Scores are exact-match after flexible extraction and
+sandboxed execution respectively.
+
+| Benchmark | Items | Result |
+|---|---|---|
+| LiveCodeBench v6 (pass@1, sandboxed) | 20 | **19/20 — 95.0 %** |
+| GSM8K (flexible exact match) | 200 | **190/200 — 95.0 % ± 1.5** |
+
+Throughput on the same build, 2 038-token prompt, streaming:
+
+| Metric | Value |
+|---|---|
+| Prefill | 111–176 tok/s (176 with the experts pinned, no tenants) |
+| TTFT | 13.4–18.7 s at 2 K tokens |
+| Decode | 22.3–23.3 tok/s median under load, 12–20 solo |
+| Truncated items | 0 |
+
+Reference points from the publisher, same benchmark: the unpruned base scores 89.71 on LiveCodeBench v6
+and their pruned Coder 88.57. Sample sizes here are small (20 and 200 items, one pass each); the
+interval on the LiveCodeBench figure is wide.
+
+
 A reproducible, measured recipe for running **DeepSeek-V4.1-Flash-1017 Uncensored, IQ1_M GSQ-RCO** on a
 single 32 GB Tesla V100 with [Project Maya](https://github.com/mw00/project-maya), and driving it from
 the **DeepSeek Harness** (DSH) with a working picker, context/compaction controls and thinking levels.
