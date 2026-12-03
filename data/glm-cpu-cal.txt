@@ -1,0 +1,1 @@
+cal1 cpu Intel(R) Xeon(R) CPU E5-2680 v4 @ 2.40GHz x56 | /mnt/ai-models/GLM-5.3-Flash-Heretic-Maya-2bit/pack-2bit | layer 3 | 5963776 B | 0000:81:00.0 Tesla V100-SXM2-32GB | 24 threads | 4	0.2710 0.5846 0.5841

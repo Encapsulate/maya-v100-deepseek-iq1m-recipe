@@ -10,12 +10,35 @@ default is *in place in the file*; `--mmap-experts off` copies them into RAM.
 
 | Placement | Fresh 2 432-token prompt | Notes |
 |---|---|---|
-| in place (`on`, default) | 18.6 s / 130.9 tok/s | 40 s to load, needs less free RAM |
-| copied (`off`) | 13.8 s / 176.6 tok/s | ~100 GB copied, 2–5 min to load |
-| `auto` | refused here | wants CPU-lane GB + 9 GB reserve free |
+| in place (`on`), Engram warm | 8.5 s / **283.6 tok/s** | 40 s to load, leaves RAM for page cache |
+| copied (`off`), Engram cold | 300 s / 1 tok/s | 98 GB pinned starves the cache |
+| copied (`off`), Engram warm | 13.8 s / 176.6 tok/s | 7 min to load |
+| `auto` | refused on a tight box | wants CPU-lane GB + 9 GB reserve free |
 
 Use `off` when the box is quiet and you keep the model up. Use `on` if you restart often and would
 rather wait 40 s than 5 min — it costs ~26 % prefill.
+
+## The Engram table must stay in page cache
+
+The 110 GB Engram table is read ~48 random 256-byte rows per token. If it is not cached those reads go
+to NVMe and prefill collapses to **~1 tok/s** — a 2 417-token prompt took 300 s. Warming it costs ~10 s
+warm / ~60 s cold and is worth 280 tok/s:
+
+```sh
+cat /path/to/DeepSeek-V4.1-Flash-Engram-IQ4_NL.gguf > /dev/null
+```
+
+`files/` runs exactly that as an `ExecStartPre`, so a restart can never start cold.
+
+Corollary: **do not pin the experts into RAM on a box that is tight.** The 98 GB anonymous copy starves
+page cache, the Engram falls out, and you lose far more than the copy gains. On 121 GB, in place beat
+copying; on 247 GB, in place plus a warm Engram is faster still (283 tok/s prefill against 176).
+
+## Threads and NUMA
+
+Physical cores, not siblings. 28 threads beat 14 here (decode 16.7 against 13.2 tok/s) with prefill
+unchanged. Binding the process to one NUMA node with `numactl` made no difference once the Engram was
+cached, so it is optional.
 
 ## VRAM is worth more than RAM
 
