@@ -5874,6 +5874,14 @@ int main(int argc, char** argv) {
 #endif
         // with a layer split across GPUs the drafter reads the last stage's residual: it lives on that device
         const maya::core::OnDevice on_mtp(last_st ? last_st->dev : -1);
+        // The drafter's round graph faults once the session's capacity passes ~20K cells on this geometry
+        // (measured on Qwen4-35B-A3B: 20480 runs, 24576 dies with "mtp draft: an illegal memory access").
+        // Refusing the drafter is better than a crash mid-answer: the model runs, one token per step.
+        if (!o.mtp.empty() && o.max_context > 20480) {
+            std::fprintf(stderr, "maya generate: MTP drafting is off at --max-context %lld (the drafter faults above "
+                                 "20480 cells on this geometry); decoding one token per step\n", (long long) o.max_context);
+            o.mtp.clear();
+        }
         if (!o.mtp.empty() && !mtp.load(o.mtp, draft_geometry, last_st ? last_st->ss : ss, o.spec, err, o.mtp_window)) { std::fprintf(stderr, "maya generate: %s\n", err.c_str()); return 1; }
     }
     // Create the additional contexts after MTP has secured CUDA0 memory, but
