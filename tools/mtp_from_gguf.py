@@ -85,9 +85,32 @@ def main() -> int:
         return 2
     b = blocks - nextn
     tens = {t.name: t for t in r.tensors}
+    # The geometry comes from the model, not from the canonical Qwen3.8 numbers: the Qwen4-35B variant is
+    # 2048 / 512 / 256 experts / 4 streams, and a drafter built with the wrong widths loads and then drafts
+    # nonsense (every draft is verified, so it would only be slow - but silently).
+    global H, FF, NE, HC
+    H, FF, NE, HC = kv("embedding_length"), kv("expert_feed_forward_length"), kv("expert_count"), kv("hyper_connection.count")
+    if not all((H, FF, NE, HC)):
+        print(f"{a.gguf}: the geometry is not in the metadata (H={H} FF={FF} NE={NE} HC={HC})")
+        return 2
+    hc_lr = kv("hyper_connection.low_rank")
 
     def f32(name: str) -> np.ndarray:
-        t = tens[f"blk.{b}.{name}"]
+        key = f"blk.{b}.{name}"
+        if key not in tens:
+            # Qwen4 ships the hyper-connection mixes FUSED along ne1 (hc_*_down_inject); the drafter wants the
+            # two parts under their own names, and the split is byte-aligned because ne0 is the block axis.
+            for suffix, part in (("_down.weight", "down"), ("_inject.weight", "inject")):
+                if name.startswith("hc_") and name.endswith(suffix):
+                    stem = name[: -len(suffix)]
+                    fused = tens.get(f"blk.{b}.{stem}_down_inject.weight")
+                    if fused is None or not hc_lr:
+                        break
+                    rows = np.asarray(dequantize(np.asarray(fused.data), fused.tensor_type), dtype=np.float32).reshape(
+                        [int(x) for x in reversed(fused.shape)])
+                    return rows[:hc_lr] if part == "down" else rows[hc_lr:hc_lr + HC]
+            raise KeyError(f"{a.gguf}: no tensor blk.{b}.{name}")
+        t = tens[key]
         return np.asarray(dequantize(np.asarray(t.data), t.tensor_type), dtype=np.float32).reshape(
             [int(x) for x in reversed(t.shape)])
 
@@ -103,7 +126,7 @@ def main() -> int:
             d = dequantize(raw[2][e], down_t.tensor_type).reshape(H, FF)
             gu = q2_0(np.concatenate([g, u], axis=0)).reshape(2 * FF, H // 64 * 18)
             dn = q2_0(d).reshape(H, FF // 64 * 18)
-            f.write(blob_of(gu, dn))
+            f.write(blob_of(gu, dn, H, FF))
             if (e + 1) % 128 == 0:
                 print(f"  experts {e + 1}/{NE} ({time.time() - t0:.0f} s)", flush=True)
     (out / "experts.bin.tmp").replace(out / "experts.bin")

@@ -45,16 +45,23 @@ def q8_0(x: np.ndarray) -> bytes:
     return out.tobytes()
 
 
-def blob_of(gu: np.ndarray, dn: np.ndarray) -> bytes:
-    """gu: (1280, 720) Q2_0 rows (gate rows 0..639, up rows 640..1279); dn: (2560, 180)."""
-    gub = gu.reshape(2 * FF, H // 64, 18)
+def blob_of(gu: np.ndarray, dn: np.ndarray, h: int | None = None, ff: int | None = None) -> bytes:
+    """gu: (2*ff, h/64*18) Q2_0 rows (gate rows first, then up); dn: (h, ff/64*18).
+
+    h and ff default to this module's canonical Qwen3.8 numbers; a caller building another geometry (the
+    Qwen4-35B variant: 2048 / 512) passes its own, and the blob keeps the same layout - gate/up rows
+    interleaved, codes then scales - because the drafter reads it by the model's own widths."""
+    h = H if h is None else h
+    ff = FF if ff is None else ff
+    gub = gu.reshape(2 * ff, h // 64, 18)
     inter = np.empty_like(gub)
-    inter[0::2] = gub[:FF]
-    inter[1::2] = gub[FF:]
-    dnb = dn.reshape(H, FF // 64, 18)
+    inter[0::2] = gub[:ff]
+    inter[1::2] = gub[ff:]
+    dnb = dn.reshape(h, ff // 64, 18)
     parts = [inter[:, :, 2:].tobytes(), dnb[:, :, 2:].tobytes(), inter[:, :, :2].tobytes(), dnb[:, :, :2].tobytes()]
     out = b"".join(parts)
-    assert len(out) == BLOB, len(out)
+    expected = 3 * (h * ff // 64) * 18
+    assert len(out) == expected, (len(out), expected)
     return out
 
 
