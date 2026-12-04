@@ -25,8 +25,13 @@ model being 112 GiB against their 116.8 GB *with* a busier box.
 | IQ2_XXS, embedder resident | 4.6 tok/s |
 | IQ1_M, embedder resident | 4.9 tok/s |
 | IQ1_M, embedder stopped | 21.0 tok/s |
-| IQ1_M, copied, no drafting | 19.8 tok/s |
-| IQ1_M, copied, DSpark on (calibrated) | 12–20 tok/s, tool calls 21.0 |
+| IQ1_M, in place, Engram warm, 256 GB RAM | **26–30 tok/s prose, 47 on predictable output** |
+| same, `--dspark-conf 0.3` | 27.3 |
+| same, drafting off | 25.4 |
+| same, `--ssd-cache auto` | 20.1 |
+
+Decode swings ±20 % between runs of ten samples, so treat the range as the result. Counting or other
+highly predictable output drafts almost perfectly and reaches ~47 tok/s; prose does not.
 
 Decode varies with content; the calibration's combined figure was 13.6 tok/s with drafting against 11.3
 without.

@@ -31,9 +31,9 @@ Throughput on the same build, 2 038-token prompt, streaming:
 
 | Metric | Value |
 |---|---|
-| Prefill | 111–176 tok/s (176 with the experts pinned, no tenants) |
+| Prefill | 245–288 tok/s with the Engram table in page cache |
 | TTFT | 13.4–18.7 s at 2 K tokens |
-| Decode | 22.3–23.3 tok/s median under load, 12–20 solo |
+| Decode | 26–30 tok/s median on prose, 47 on predictable output |
 | Truncated items | 0 |
 
 Reference points from the publisher, same benchmark: the unpruned base scores 89.71 on LiveCodeBench v6
