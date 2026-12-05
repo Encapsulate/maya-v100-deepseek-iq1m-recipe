@@ -83,3 +83,8 @@ the hottest experts costs roughly 40 %.
 Known ceiling at this geometry: MTP drafting is not available (no drafter in the pack), and the
 harness must be told the 64K window — a catalog row still advertising 32 768 makes it refuse a 31 846
 token turn with `context_length_exceeded` before the engine ever sees it.
+
+Warm-cache follow-up on the same configuration: repeating the identical prose prompt gives **29.2 tok/s
+at 80.2 % hit**, and a live harness conversation — where the working set stays hot turn after turn —
+sustains **~35 tok/s**. The 24.3 above is the honest cold-prompt figure; quote 35 only for an ongoing
+chat, not for the first request after a load.
