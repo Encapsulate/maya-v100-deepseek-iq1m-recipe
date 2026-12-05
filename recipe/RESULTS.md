@@ -60,3 +60,26 @@ At `max_tokens` 400 all levels collapse to ~200 reasoning tokens because the bud
   stable.
 - The engine reports its own timings in `maya-ds4.log`; wall-clock figures came from `curl -w`.
 - Nothing was measured with `--parallel` above 1.
+
+## 2026-12-05 — Coder IQ2_XXS (pruned), 64K, `xhigh`, as it sat in VRAM
+
+The Coder pack on the same card, measured in place, no tuning run beforehand. Config exactly as
+running: `--max-context 65536`, `--kv int8`, `--mmap-experts off` (resident expert arena), no drafter
+(`--dspark on` is inert on this pack — it has no DSpark head), `--reserve-mib 512`, 28 CPU threads.
+VRAM 31.9 GiB of 32. `reasoning_effort: xhigh` on both prompts.
+
+| Metric | Value |
+|---|---|
+| Prefill, 2 239-token prompt | 6 s — **373 tok/s** (wall 8.5 s with 40 output tokens) |
+| Decode, 320 tokens, short prompt | 16 s — **24.3 tok/s**, expert cache 67.8 % |
+| Decode on the 2 239-token prompt's own run | 18.4 tok/s, expert cache 45.9 % |
+
+Read this against the IQ1_M figures above, not instead of them: this is a 72 GB pruned pack on a 64K
+window, so a fifth to a quarter of every token's experts miss the VRAM tier and are computed on the
+CPU lane. Warm-cache counting prompts reach 34.8 tok/s; prose does not. `--mmap-experts on` measured
+14.6 tok/s on the same prose prompt and was reverted — mapping the pack rather than filling VRAM with
+the hottest experts costs roughly 40 %.
+
+Known ceiling at this geometry: MTP drafting is not available (no drafter in the pack), and the
+harness must be told the 64K window — a catalog row still advertising 32 768 makes it refuse a 31 846
+token turn with `context_length_exceeded` before the engine ever sees it.
