@@ -63,7 +63,7 @@ At `max_tokens` 400 all levels collapse to ~200 reasoning tokens because the bud
 
 ## 2026-12-05 — Coder IQ2_XXS (pruned), 64K, `xhigh`, as it sat in VRAM
 
-The Coder pack on the same card, measured in place, no tuning run beforehand. Config exactly as
+The Coder pack (`ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-GGUF`, IQ2_XXS, pruned to 256 experts) on the same card, measured in place, no tuning run beforehand. Config exactly as
 running: `--max-context 65536`, `--kv int8`, `--mmap-experts off` (resident expert arena), no drafter
 (`--dspark on` is inert on this pack — it has no DSpark head), `--reserve-mib 512`, 28 CPU threads.
 VRAM 31.9 GiB of 32. `reasoning_effort: xhigh` on both prompts.
@@ -88,3 +88,25 @@ Warm-cache follow-up on the same configuration: repeating the identical prose pr
 at 80.2 % hit**, and a live harness conversation — where the working set stays hot turn after turn —
 sustains **~35 tok/s**. The 24.3 above is the honest cold-prompt figure; quote 35 only for an ongoing
 chat, not for the first request after a load.
+
+## 2026-12-05 — the general IQ1_M model on the same day's build, `xhigh`
+
+Same card, same day, measured so the two models can be compared on one build rather than across
+months. Config as running: `--max-context 65536`, `--kv int8`, `--mmap-experts on`, `--dspark on`,
+`--reserve-mib 512`, 28 CPU threads, 31.2 GiB VRAM. `reasoning_effort: xhigh`.
+
+| Metric | Value |
+|---|---|
+| Prefill, 2 239-token prompt | 9 s — **249 tok/s** (wall 11.6 s with 40 output tokens) |
+| Decode, 320 tokens, cold prompt | 20 s — **18.1 tok/s**, expert cache 69.8 % |
+| Decode, same prompt again (warm) | 15 s — **21.3 tok/s**, expert cache 81.1 % |
+
+Against the Coder above: the general model prefills **slower** (249 vs 373 tok/s) and decodes slower
+too (18.1 vs 24.3 cold, 21.3 vs 29.2 warm), on the same card, the same window and the same day. The
+Coder's 256-expert pruned routing is the cheaper one to serve; the general model's 386 experts per
+layer spread the same 32 GB over more distinct weights, so a quarter to a third of every token's
+experts land on the CPU lane.
+
+The headline IQ1_M figures at the top of this file (176 tok/s prefill, 26–30 tok/s decode) were taken
+on the 2026-11-28 build with everything resident in RAM and are still the better configuration for
+this model; today's numbers are the like-for-like comparison against the Coder, not a replacement.
