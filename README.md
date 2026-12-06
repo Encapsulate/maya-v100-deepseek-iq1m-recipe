@@ -56,6 +56,27 @@ that bit us is in `recipe/TROUBLESHOOTING.md`.
 | Result | **176 tok/s prefill** on a fresh 2.4 K prompt, 12–20 tok/s decode, drafting on |
 | Licence | MIT for this recipe; the weights keep the base model's licence |
 
+## 2026-12-05 — Coder vs general, same card, same day
+
+Both models measured on one build, `reasoning_effort: xhigh`, 64K window, KV int8, one V100. Cold =
+a fresh prose prompt; warm = the identical prompt repeated. Method and caveats in
+[`recipe/RESULTS.md`](recipe/RESULTS.md).
+
+| | Coder IQ2_XXS (pruned) | General IQ1_M |
+|---|---|---|
+| Prefill, 2 239 tokens | **373 tok/s** | 249 tok/s |
+| Decode, cold prompt | **24.3 tok/s** (67.8 % hit) | 18.1 tok/s (69.8 %) |
+| Decode, warm repeat | **29.2 tok/s** (80.2 %) | 21.3 tok/s (81.1 %) |
+| Experts per layer | 256 (pruned) | 386 |
+
+The Coder wins both axes: fewer distinct weights over the same 32 GB means far fewer of each token's
+experts fall to the CPU lane. A live conversation sustains ~35 tok/s on the Coder once its working set
+is hot; quote that only for an ongoing chat, not for the first request after a load.
+
+The headline figures at the top of this file are from 2026-11-28 with everything resident in RAM and
+remain the better configuration for the general model — the table above is the like-for-like
+comparison, not a replacement.
+
 ## Why this quant
 
 The unpruned 2-bit build (IQ2_XXS, 138.6 GB) does **not** fit 121 GB of RAM. Roughly 20 GB then streams
